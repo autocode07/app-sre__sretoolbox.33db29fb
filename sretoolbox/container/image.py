@@ -153,10 +153,48 @@ class Image:
         :return: True if the current image has the other image as base
         :rtype: bool
         """
-        for layer in other.manifest['fsLayers']:
-            if layer not in self.manifest['fsLayers']:
-                return False
-        return True
+        try:
+            # Get the digest of the base image we are checking against.
+            # This is the most reliable way to identify an image.
+            other_digest = other.url_digest
+
+            # Get the manifest of the current image to inspect its history.
+            # The manifest contains information about the layers and build steps.
+            self_manifest = self.manifest
+
+            # Docker image history can be stored in the manifest itself or
+            # within a signed schema 1 manifest.
+            history = self_manifest.get('history')
+            if history is None:
+                # If the manifest itself doesn't have history, it might be a
+                # schemaVersion 1 manifest. In this case, the history is
+                # contained within the 'v1Compatibility' string of the first layer.
+                # If that's also missing, there is no history to check.
+                v1_compat = self_manifest.get('fsLayers', [{}])[0].get('v1Compatibility')
+                if v1_compat:
+                    # Parse the JSON string to get the history
+                    history = json.loads(v1_compat).get('history', [])
+                else:
+                    # No history available in the manifest.
+                    return False
+
+            # Iterate through the history entries. The base image information is
+            # often present in the history of the layers.
+            for layer in history:
+                # The v1Compatibility field contains a JSON string with layer details.
+                v1_compat_string = layer.get('v1Compatibility', '')
+                # Check if the base image's digest is mentioned in the layer's history.
+                if other_digest in v1_compat_string:
+                    return True
+
+            # If we've checked all layers and didn't find a match, it's not from the other image.
+            return False
+
+        except (HTTPError, requests.ConnectionError, ImageComparisonError, json.JSONDecodeError):
+            # If we can't retrieve the manifest for either image, or if there's a
+            # comparison error, or if the manifest is malformed, we cannot confirm
+            # the relationship. In this case, we return False.
+            return False
 
     @property
     def manifest(self):
