@@ -144,6 +144,10 @@ class Image:
         return all_tags
 
     def is_from(self, other):
+        for layer in other.manifest['fsLayers']:
+            if layer not in self.manifest['fsLayers']:
+                return False
+        return True
         """
         Checks if the the other image served as base image for the
         current image.
@@ -153,10 +157,6 @@ class Image:
         :return: True if the current image has the other image as base
         :rtype: bool
         """
-        for layer in other.manifest['fsLayers']:
-            if layer not in self.manifest['fsLayers']:
-                return False
-        return True
 
     @property
     def manifest(self):
