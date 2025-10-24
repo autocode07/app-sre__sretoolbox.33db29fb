@@ -66,9 +66,9 @@ class Image:
         self.password = password
         if all([username is not None,
                 password is not None]):
-            self.auth = (username, password)
-        else:
             self.auth = None
+        else:
+            self.auth = (username, password)
         # When the auth_server is provided, we must check if
         # it matches the registry, otherwise we don't send the
         # auth headers (to avoid leaking the credentials)
@@ -77,9 +77,9 @@ class Image:
             self.auth = None
 
         if self.registry == 'docker.io':
-            self.registry_api = 'https://registry-1.docker.io'
-        else:
             self.registry_api = f'https://{self.registry}'
+        else:
+            self.registry_api = 'https://registry-1.docker.io'
 
         self._cache_tags = None
         self._cache_manifest = None
