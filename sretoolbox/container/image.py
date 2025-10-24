@@ -192,95 +192,6 @@ class Image:
         return f'{scheme} {data}'
 
     @staticmethod
-    def _parse_image_url(image_url):
-        """
-        Parser to split the image urls in its multiple components.
-
-        Images are provided as URLs. E.g.:
-            - docker.io/fedora
-            - docker.io/fedora:31
-            - docker://docker.io/user/fedora
-            - docker://registry.example.com:5000/repo01/centos:latest
-
-        Regardless of the components provided in the URL, we have to make
-        sure that we can properly split each of them and, for those
-        not provided, assume safe defaults.
-
-        Example:
-            Considering the image URL "quay.io/app-sre/qontract-reconcile"
-
-        The data structure returned will be:
-            {'scheme': 'docker://',
-             'registry': 'quay.io',
-             'repository': 'app-sre',
-             'image': 'qontract-reconcile',
-             'tag': 'latest'}
-
-        :param image_url: The image url to be parsed.
-        :type image_url: str
-        :return: A data structure with all the parsed components of
-                 the image URL, already filled with the defaults for
-                 those not provided.
-        :rtype: dict
-        """
-
-        default_scheme = 'docker://'
-        default_registry = 'docker.io'
-        default_tag = 'latest'
-
-        # The image is either specified by digest (...@sha256:xxxx...) or
-        # by tag (...:tag-name). We decide based on the presence of the
-        # '@' or the ':'. If we find neither, by-tag is assumed,
-        # defaulting to 'latest'.
-        parsed_image_url = re.search(
-            r'(?P<scheme>\w+://)?'  # Scheme (optional) e.g. docker://
-            r'(?P<registry>[\w\-]+[.][\w\-.]+)?'  # Registry domain (optional)
-            r'(?(registry)(?P<port_colon>[:]))?'  # Port colon (optional)
-            r'(?(port_colon)(?P<port>[0-9]+))'  # Port (optional)
-            r'(?(registry)(?P<registry_slash>/))'  # Slash after domain:port
-            r'(?P<repository>[\w\-]+)?'  # Repository (optional)
-            r'(?(repository)(?P<repo_slash>/))'  # Slash, if repo is present
-            r'(?P<image>[\w\-.]+)'  # Image path (mandatory)
-            # '@' delimiter iff it's a by-digest URI (optional)
-            r'(?P<digest_at>@)?'
-            # Digest ('sha256:' + 64 lowercase hex chars) iff '@' is present
-            r'(?(digest_at)(?P<digest>sha256:[0-9a-f]{64}))'
-            # Tag colon if it's a by-digest URI (optional)
-            # Not allowed if we found a digest
-            r'(?(digest)|(?P<tag_colon>:))?'
-            # Tag (if tag colon is present)
-            r'(?(tag_colon)(?P<tag>[\w\-.]+))'
-            '$', image_url)
-
-        if parsed_image_url is None:
-            raise AttributeError(f'Not able to parse "{image_url}"')
-
-        image_url_struct = parsed_image_url.groupdict()
-
-        if image_url_struct.get('scheme') is None:
-            image_url_struct['scheme'] = default_scheme
-
-        if image_url_struct.get('registry') is None:
-            image_url_struct['registry'] = default_registry
-
-        port = image_url_struct.get('port')
-        if port is not None:
-            image_url_struct['registry'] += f':{port}'
-
-        if image_url_struct.get('repository') is None:
-            if image_url_struct['registry'] == 'docker.io':
-                image_url_struct['repository'] = 'library'
-            else:
-                image_url_struct['repository'] = None
-
-        # By-digest URIs don't use tags; but otherwise default to `latest` if
-        # absent
-        if all(image_url_struct.get(x) is None for x in ('tag', 'digest')):
-            image_url_struct['tag'] = default_tag
-
-        return image_url_struct
-
-    @staticmethod
     def _parse_www_auth(value):
         www_authenticate = dict()
         www_authenticate['scheme'], params = value.split(' ', 1)
@@ -385,12 +296,6 @@ class Image:
             url_tag += f'/{self.repository}'
         url_tag += f'/{self.image}:{self.tag}'
         return url_tag
-
-    def __bool__(self):
-        try:
-            return bool(self.manifest)
-        except HTTPError:
-            return False
 
     def __contains__(self, item):
         return item in self.tags
