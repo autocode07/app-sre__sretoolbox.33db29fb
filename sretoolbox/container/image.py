@@ -94,7 +94,6 @@ class Image:
             digest = manifest.headers.get('Docker-Content-Digest')
             if digest is None:
                 raise HTTPError('Docker-Content-Digest header not found.')
-            self._cache_digest = digest
         return self._cache_digest
 
     def _get_manifest(self):
